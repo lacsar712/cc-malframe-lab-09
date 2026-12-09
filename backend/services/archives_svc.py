@@ -4,12 +4,19 @@ from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services import release_gate
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM archive_expand ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    review = release_gate.archive_review(limit=max(limit, 500))
+    return [release_gate.annotate_archive_row(dict(r), review) for r in rows]
+
+
+def review_bundle(limit: int = 500) -> dict[str, Any]:
+    """归档回看对账板：失败放行不得刷成可回展假绿。"""
+    return release_gate.archive_review(limit=limit)
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:

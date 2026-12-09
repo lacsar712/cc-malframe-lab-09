@@ -27,12 +27,14 @@ def snapshot(ref: str = "") -> dict[str, Any]:
             "detail": ("已有记录" if ok else "尚无记录") + (f" · 引用={ref}" if ref else ""),
         })
     from services.rules import rules_bundle
+    from services import release_gate
     return {
         "ref": ref,
         "pages": out,
         "rules": rules_bundle(),
+        "gate": release_gate.reconcile(),
         "readiness": {
-            "summary_zh": "编解码链齐套概览",
+            "summary_zh": "编解码链齐套概览（失败闭包以放行闸对账为准）",
             "checks": checks,
         },
     }
@@ -55,6 +57,27 @@ def triage() -> dict[str, Any]:
     for e in all_rule_entries():
         if e.get("status") in {"草稿", "试解", "失败"}:
             items.append({"kind": "规则提示", "ref": e["slug"], "text": e["hint"]})
+    # malframe-09：失败闭包闸态进入阻断队列（裁定词 / 放行边 / 归档回看同拒）。
+    try:
+        from services import release_gate
+        rec = release_gate.reconcile()
+        for k in rec["keys"]:
+            if k["failure_lock"]:
+                items.append({
+                    "kind": "失败锁",
+                    "ref": k["rpt_no"],
+                    "text": f"裁定词={k.get('verdict')}；放行盖章整笔打回；{k['reject_reason']}",
+                })
+            elif k["lane"] == "advanceable":
+                items.append({
+                    "kind": "可推进",
+                    "ref": k["rpt_no"],
+                    "text": f"裁定词={k.get('verdict')} 已通过，放行边与归档回看只显示可推进现行",
+                })
+        for m in rec["mismatches"]:
+            items.append({"kind": "账实不符", "ref": m.get("key") or m.get("ref") or "", "text": m["text"]})
+    except Exception as exc:  # 闸态读取失败本身也要在队列里露头，不能静默
+        items.append({"kind": "闸口异常", "ref": "release_gate", "text": str(exc)})
     return {"count": len(items), "items": items}
 
 

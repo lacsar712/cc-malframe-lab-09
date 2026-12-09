@@ -17,6 +17,14 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card gate-card">
+      <div class="card-head">
+        <h2>归档回看 · 三账对账</h2>
+        <button type="button" id="btn-review-refresh">刷新对账</button>
+      </div>
+      <p class="gate-legend">归档回看对账以裁定词为唯一依据：失败放行一律落 <span class="chip lock">失败锁</span> 与 <span class="chip warn">不可回展</span>，不得对账成 <span class="chip ok">可回展</span> 假绿；只锁放行入口时本页仍须独立判红。同键与放行附页现行互斥。<span id="review-zero-line" class="zero-line">正式零增指示：加载中…</span></p>
+      <div id="review-board" class="gate-board">加载回看对账…</div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

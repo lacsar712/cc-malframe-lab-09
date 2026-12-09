@@ -4,12 +4,13 @@ from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services import release_gate
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM fight_report ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    return [dict(r) for r in rows]
+    return [release_gate.annotate_report_row(dict(r)) for r in rows]
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:

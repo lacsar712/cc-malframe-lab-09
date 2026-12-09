@@ -22,7 +22,7 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
     data.setdefault("status", "草稿")
     data.setdefault("note", "")
-    for key in ['chk_no', 'arc_no', 'algo', 'got_hex']:
+    for key in ['chk_no', 'arc_no', 'algo', 'expect_hex', 'got_hex']:
         if data.get(key) in (None, ""):
             raise ValueError(f"{key}不能为空")
     if "algo" in data and "algo" != "fixture_path":
@@ -34,7 +34,7 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
     data["actor"] = actor or "system"
-    cols = ['chk_no', 'arc_no', 'algo', 'got_hex', 'status', 'note', 'actor', 'created_at', 'updated_at']
+    cols = ['chk_no', 'arc_no', 'algo', 'expect_hex', 'got_hex', 'status', 'note', 'actor', 'created_at', 'updated_at']
     values = [data.get(c) for c in cols]
     ph = ", ".join("?" for _ in cols)
     with connect() as conn:

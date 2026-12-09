@@ -17,6 +17,14 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card gate-card">
+      <div class="card-head">
+        <h2>裁定词列表 · 闸态互斥</h2>
+        <button type="button" id="btn-verdict-gate-refresh">刷新闸态</button>
+      </div>
+      <p class="gate-legend">裁定词是放行闸的唯一依据：裁定为失败即落 <span class="chip lock">失败锁</span>，放行盖章附页与归档回看进度<b>同拒</b>，并随键展示<span class="chip warn">放行拒因</span>；选定后禁止改口，失败徽与可放行徽禁并写。<span id="verdict-zero-line" class="zero-line">正式零增指示：加载中…</span></p>
+      <div id="verdict-board" class="gate-board">加载裁定闸态…</div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

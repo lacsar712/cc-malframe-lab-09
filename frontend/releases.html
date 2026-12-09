@@ -17,6 +17,18 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card gate-card" id="release-gate-card" data-write-only>
+      <div class="card-head">
+        <h2>放行盖章席 · 失败闭包闸</h2>
+        <button type="button" id="btn-gate-refresh">刷新闸态</button>
+      </div>
+      <p class="gate-legend">验收口径：裁定词为「失败」时 <span class="chip lock">失败锁</span> 落下，放行盖章入口<b>整笔打回</b>，每行给出<span class="chip warn">放行拒因</span>；失败徽与可放行徽禁并写，放行边与归档回看同键现行必须互斥。<span id="gate-zero-line" class="zero-line">正式零增指示：加载中…</span></p>
+      <div class="row gate-seal-row">
+        <label>盖章封印码<input id="stamp-seal-input" type="text" value="SEAL-MF-01" /></label>
+        <span class="muted">两岗并发点盖由键锁 + 唯一闸保证只成一笔正式。</span>
+      </div>
+      <div id="gate-board" class="gate-board">加载闸态…</div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
       <div id="data-table"></div>

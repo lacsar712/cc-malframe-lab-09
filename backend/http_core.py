@@ -14,6 +14,8 @@ from seed import seed_data
 from session_util import COOKIE, current_user, require_login, require_write
 from services.policy import policy_bundle
 from services import GATE_MOD
+from services import release_gate
+from services.release_gate import GateHttpError
 
 FRONTEND = Path(os.environ.get("LAB_FRONTEND") or str(Path(__file__).resolve().parents[1] / "frontend"))
 
@@ -26,6 +28,22 @@ def boot() -> None:
 
 def json_bytes(data, status: int = 200):
     return status, json.dumps(data, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
+
+
+def gate_error_bytes(e: GateHttpError):
+    payload = {
+        "error": getattr(e, "reason", str(e)),
+        "reason": getattr(e, "reason", str(e)),
+        "reject_reason": getattr(e, "reason", str(e)),
+        "code": getattr(e, "code", "GATE_BLOCKED"),
+        "key": getattr(e, "key", ""),
+    }
+    extra = getattr(e, "payload", None) or {}
+    if isinstance(extra, dict):
+        for k, v in extra.items():
+            payload.setdefault(k, v)
+    st = int(getattr(e, "http_status", 409) or 409)
+    return json_bytes(payload, st) + (None, None, None)
 
 
 def html_bytes(name: str):
@@ -128,6 +146,67 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
         payload = body or {}
         return json_bytes(gate.run_probe(str(payload.get("hex") or ""), str(payload.get("expect") or ""))) + (None, None, None)
 
+    # ---- malframe-09 失败闭包闸：三账对账 + 盖章席（互斥页态 / 正式零增 / 并发锁） ----
+    if method == "GET" and path == "/api/gate/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        return json_bytes(release_gate.reconcile()) + (None, None, None)
+    if method == "GET" and path == "/api/releases/gate":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        return json_bytes(release_gate.release_board()) + (None, None, None)
+    if method == "GET" and path == "/api/reports/gate":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        return json_bytes(release_gate.reports_gate()) + (None, None, None)
+    if method == "GET" and path == "/api/archives/review":
+        try:
+            require_login(req)
+        except PermissionError:
+            return json_bytes({"error": "未登录"}, 401) + (None, None, None)
+        from services import archives_svc
+        return json_bytes(archives_svc.review_bundle()) + (None, None, None)
+    if method == "POST" and path == "/api/releases/stamp":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        from services import releases_svc
+        try:
+            item = releases_svc.stamp_by_key(body or {}, u["username"])
+        except GateHttpError as e:
+            return gate_error_bytes(e)
+        except ValueError as e:
+            return json_bytes({"error": str(e), "reject_reason": str(e)}, 400) + (None, None, None)
+        return json_bytes({"ok": True, "item": item, "gate": release_gate.reconcile()}) + (None, None, None)
+    if method == "POST" and path.startswith("/api/releases/") and path.endswith("/stamp"):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return json_bytes({"error": str(e)}, 403) + (None, None, None)
+        parts = path.strip("/").split("/")
+        try:
+            stamp_id = int(parts[2])
+        except Exception:
+            return json_bytes({"error": "bad id"}, 400) + (None, None, None)
+        from services import releases_svc
+        try:
+            item = releases_svc.stamp_item(
+                stamp_id, str((body or {}).get("seal") or ""), u["username"],
+                str((body or {}).get("note") or ""),
+            )
+        except GateHttpError as e:
+            return gate_error_bytes(e)
+        except ValueError as e:
+            return json_bytes({"error": str(e), "reject_reason": str(e)}, 400) + (None, None, None)
+        return json_bytes({"ok": True, "item": item, "gate": release_gate.reconcile()}) + (None, None, None)
+
     if path.startswith("/api/codec/") and method == "POST":
         try:
             require_login(req)
@@ -187,6 +266,8 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.create_item(body or {}, u["username"])
+            except GateHttpError as e:
+                return gate_error_bytes(e)
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)
@@ -203,6 +284,8 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.update_status(item_id, str((body or {}).get("status") or ""), u["username"])
+            except GateHttpError as e:
+                return gate_error_bytes(e)
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)
